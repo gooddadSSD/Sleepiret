@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SleeperPro — 5 колыбельных</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231b2440'/%3E%3Cpath d='M40 14a20 20 0 1 0 10 34A16 16 0 0 1 40 14z' fill='%23f5e6a8'/%3E%3Ccircle cx='46' cy='20' r='2' fill='%23fff'/%3E%3Ccircle cx='52' cy='30' r='1.5' fill='%23fff'/%3E%3Ccircle cx='44' cy='34' r='1.2' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+  :root { color-scheme: dark; }
+  body {
+    margin: 0; min-height: 100vh;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: radial-gradient(circle at top, #1b2440, #070a12 70%);
+    color: #e8ecff;
+  }
+  .app { max-width: 720px; margin: 0 auto; padding: 28px 16px 60px; }
+  .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+  .brand svg { width: 42px; height: 42px; flex-shrink: 0; }
+  h1 { font-size: 28px; margin: 0; letter-spacing: .5px; }
+  h1 span { color: #f5e6a8; }
+  p { color: #9aa7c7; margin: 0 0 18px; }
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+    background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08);
+    border-radius: 16px; padding: 12px; margin-bottom: 14px;
+  }
+  .controls label { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+  input[type="range"] { width: 120px; }
+  select, button {
+    background: #222b45; color: #e8ecff; border: 1px solid #3a466b;
+    border-radius: 10px; padding: 8px 10px; font-size: 14px;
+  }
+  button { cursor: pointer; }
+  button:hover { background: #2d3858; }
+  #status { color: #9aa7c7; font-size: 14px; margin-bottom: 14px; min-height: 20px; }
+  .tracks { display: grid; gap: 10px; }
+  .card {
+    display: flex; justify-content: space-between; align-items: center;
+    background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08);
+    border-radius: 16px; padding: 14px 16px;
+  }
+  .card b { display: block; font-size: 16px; }
+  .card small { color: #8f9bb8; }
+  .card button { width: 46px; height: 46px; border-radius: 50%; font-size: 18px; }
+  footer { text-align: center; color: #5d6a8a; font-size: 12px; margin-top: 30px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="brand">
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <rect width="64" height="64" rx="14" fill="#1b2440"/>
+      <path d="M40 14a20 20 0 1 0 10 34A16 16 0 0 1 40 14z" fill="#f5e6a8"/>
+      <circle cx="46" cy="20" r="2" fill="#fff"/>
+      <circle cx="52" cy="30" r="1.5" fill="#fff"/>
+      <circle cx="44" cy="34" r="1.2" fill="#fff"/>
+    </svg>
+    <h1>Sleeper<span>Pro</span></h1>
+  </div>
+  <p>5 колыбельных · у каждой свой тембр</p>
+
+  <div class="controls">
+    <label>Громкость <input id="vol" type="range" min="0" max="1" step="0.01" value="0.5"></label>
+    <label>Таймер
+      <select id="timer">
+        <option value="0">без таймера</option>
+        <option value="5">5 мин</option>
+        <option value="10">10 мин</option>
+        <option value="15">15 мин</option>
+        <option value="30">30 мин</option>
+      </select>
+    </label>
+    <button id="stop">Стоп</button>
+  </div>
+
+  <div id="status">Готово</div>
+  <div id="tracks" class="tracks"></div>
+
+  <footer>SleeperPro · синтез звука в браузере, без интернета</footer>
+</div>
+
+<script>
+const N = {
+  D3:146.83, E3:164.81, G3:196.00, A3:220.00,
+  C4:261.63, D4:293.66, E4:329.63, F4:349.23, G4:392.00, A4:440.00, B4:493.88,
+  C5:523.25, D5:587.33, E5:659.25, G5:783.99, A5:880.00
+};
+
+// ---------- Голоса (тембры) ----------
+
+function voiceMusicBox(freq, durSec, master) {
+  const now = ctx.currentTime;
+  const osc1 = ctx.createOscillator();
+  const osc2 = ctx.createOscillator();
+  const g1 = ctx.createGain();
+  const g2 = ctx.createGain();
+  osc1.type = "sine"; osc1.frequency.value = freq;
+  osc2.type = "sine"; osc2.frequency.value = freq * 2;
+  g2.gain.value = 0.25;
+  const decay = Math.min(durSec * 1.6, 2.5);
+  g1.gain.setValueAtTime(0, now);
+  g1.gain.linearRampToValueAtTime(0.22, now + 0.005);
+  g1.gain.exponentialRampToValueAtTime(0.001, now + decay);
+  g2.gain.setValueAtTime(0, now);
+  g2.gain.linearRampToValueAtTime(0.05, now + 0.005);
+  g2.gain.exponentialRampToValueAtTime(0.001, now + decay * 0.6);
+  osc1.connect(g1); osc2.connect(g2);
+  g1.connect(master); g2.connect(master);
+  osc1.start(now); osc2.start(now);
+  osc1.stop(now + decay + 0.05); osc2.stop(now + decay + 0.05);
+  return [osc1, osc2];
+}
+
+function voicePad(freq, durSec, master) {
+  const now = ctx.currentTime;
+  const osc1 = ctx.createOscillator();
+  const osc2 = ctx.createOscillator();
+  const filt = ctx.createBiquadFilter();
+  const gain = ctx.createGain();
+  osc1.type = "triangle"; osc1.frequency.value = freq;
+  osc2.type = "sawtooth"; osc2.frequency.value = freq * 1.003;
+  filt.type = "lowpass"; filt.frequency.value = 1200; filt.Q.value = 0.7;
+  const atk = Math.min(durSec * 0.35, 0.6);
+  const rel = Math.min(durSec * 0.6, 1.2);
+  gain.gain.setValueAtTime(0, now);
+  gain.gain.linearRampToValueAtTime(0.14, now + atk);
+  gain.gain.setValueAtTime(0.14, now + Math.max(atk, durSec - rel));
+  gain.gain.linearRampToValueAtTime(0, now + durSec + rel * 0.4);
+  osc1.connect(filt); osc2.connect(filt);
+  filt.connect(gain); gain.connect(master);
+  osc1.start(now); osc2.start(now);
+  osc1.stop(now + durSec + rel); osc2.stop(now + durSec + rel);
+  return [osc1, osc2];
+}
+
+function voiceBell(freq, durSec, master) {
+  const now = ctx.currentTime;
+  const osc1 = ctx.createOscillator();
+  const osc2 = ctx.createOscillator();
+  const osc3 = ctx.createOscillator();
+  const g1 = ctx.createGain(), g2 = ctx.createGain(), g3 = ctx.createGain();
+  osc1.type = "sine"; osc1.frequency.value = freq;
+  osc2.type = "sine"; osc2.frequency.value = freq * 3.01;
+  osc3.type = "sine"; osc3.frequency.value = freq * 4.2;
+  const decay = Math.min(durSec * 2.2, 3.5);
+  g1.gain.setValueAtTime(0, now);
+  g1.gain.linearRampToValueAtTime(0.2, now + 0.004);
+  g1.gain.exponentialRampToValueAtTime(0.001, now + decay);
+  g2.gain.setValueAtTime(0, now);
+  g2.gain.linearRampToValueAtTime(0.06, now + 0.004);
+  g2.gain.exponentialRampToValueAtTime(0.001, now + decay * 0.4);
+  g3.gain.setValueAtTime(0, now);
+  g3.gain.linearRampToValueAtTime(0.025, now + 0.004);
+  g3.gain.exponentialRampToValueAtTime(0.001, now + decay * 0.2);
+  osc1.connect(g1); osc2.connect(g2); osc3.connect(g3);
+  g1.connect(master); g2.connect(master); g3.connect(master);
+  osc1.start(now); osc2.start(now); osc3.start(now);
+  osc1.stop(now + decay + 0.05); osc2.stop(now + decay + 0.05); osc3.stop(now + decay + 0.05);
+  return [osc1, osc2, osc3];
+}
+
+function voiceDeep(freq, durSec, master) {
+  const now = ctx.currentTime;
+  const osc1 = ctx.createOscillator();
+  const osc2 = ctx.createOscillator();
+  const filt = ctx.createBiquadFilter();
+  const gain = ctx.createGain();
+  osc1.type = "sawtooth"; osc1.frequency.value = freq;
+  osc2.type = "sine"; osc2.frequency.value = freq * 0.5;
+  filt.type = "lowpass"; filt.frequency.value = 600; filt.Q.value = 1.2;
+  const atk = Math.min(durSec * 0.25, 0.4);
+  const rel = Math.min(durSec * 0.7, 1.5);
+  gain.gain.setValueAtTime(0, now);
+  gain.gain.linearRampToValueAtTime(0.18, now + atk);
+  gain.gain.setValueAtTime(0.18, now + Math.max(atk, durSec - rel));
+  gain.gain.linearRampToValueAtTime(0, now + durSec + rel * 0.3);
+  osc1.connect(filt); filt.connect(gain);
+  osc2.connect(gain);
+  gain.connect(master);
+  osc1.start(now); osc2.start(now);
+  osc1.stop(now + durSec + rel); osc2.stop(now + durSec + rel);
+  return [osc1, osc2];
+}
+
+function voiceHarp(freq, durSec, master) {
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const osc2 = ctx.createOscillator();
+  const gain = ctx.createGain();
+  const gain2 = ctx.createGain();
+  const lfo = ctx.createOscillator();
+  const lfoGain = ctx.createGain();
+  osc.type = "triangle"; osc.frequency.value = freq;
+  osc2.type = "sine"; osc2.frequency.value = freq * 2;
+  lfo.frequency.value = 5;
+  lfoGain.gain.value = 3;
+  lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
+  const decay = Math.min(durSec * 1.4, 2.2);
+  gain.gain.setValueAtTime(0, now);
+  gain.gain.linearRampToValueAtTime(0.2, now + 0.003);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + decay);
+  gain2.gain.setValueAtTime(0, now);
+  gain2.gain.linearRampToValueAtTime(0.05, now + 0.003);
+  gain2.gain.exponentialRampToValueAtTime(0.001, now + decay * 0.5);
+  osc.connect(gain); osc2.connect(gain2);
+  gain.connect(master); gain2.connect(master);
+  lfo.start(now);
+  osc.start(now); osc2.start(now);
+  lfo.stop(now + decay + 0.05);
+  osc.stop(now + decay + 0.05); osc2.stop(now + decay + 0.05);
+  return [osc, osc2, lfo];
+}
+
+const voices = { musicbox: voiceMusicBox, pad: voicePad, bell: voiceBell, deep: voiceDeep, harp: voiceHarp };
+
+const tracks = [
+  { name: "Тихая звезда", bpm: 72, voice: "musicbox", seq: [
+    [N.C4,1],[N.E4,1],[N.G4,1],[N.E4,1],[N.C4,1],[N.D4,1],[N.E4,1],[0,1],
+    [N.G3,1],[N.C4,1],[N.E4,1],[N.G4,1],[N.E4,1],[N.D4,1],[N.C4,2]] },
+  { name: "Лунный свет", bpm: 54, voice: "pad", seq: [
+    [N.A4,1],[N.G4,1],[N.E4,2],[N.D4,1],[N.E4,1],[N.C4,2],
+    [N.A4,1],[N.G4,1],[N.E4,2],[N.D4,1],[N.C4,1],[N.A3,2]] },
+  { name: "Облачко", bpm: 84, voice: "bell", seq: [
+    [N.F4,1],[N.A4,1],[N.C5,2],[N.A4,1],[N.F4,1],[N.G4,1],[N.A4,1],
+    [N.C5,1],[N.A4,1],[N.G4,2],[N.F4,1],[N.G4,1],[N.F4,2]] },
+  { name: "Сонный ветер", bpm: 46, voice: "deep", seq: [
+    [N.D4,2],[N.F4,2],[N.A4,2],[N.G4,2],[N.F4,2],[N.E4,2],[N.D4,4]] },
+  { name: "Мамина песня", bpm: 60, voice: "harp", seq: [
+    [N.G4,1],[N.B4,1],[N.D5,1],[N.B4,1],[N.G4,1],[N.A4,1],
+    [N.B4,1],[N.G4,1],[N.E4,1],[N.D4,1],[N.G4,2]] }
+];
+
+let ctx = null;
+let master = null;
+let activeOscs = [];
+let token = 0;
+let playing = false;
+let timerId = null;
+
+const statusEl = document.getElementById("status");
+const volEl = document.getElementById("vol");
+
+function ensureAudio() {
+  if (!ctx) {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain();
+    master.gain.value = Number(volEl.value);
+    master.connect(ctx.destination);
+  }
+  if (ctx.state === "suspended") ctx.resume();
+}
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+function stopAllOscs() {
+  activeOscs.forEach(o => { try { o.stop(); } catch(e){} });
+  activeOscs = [];
+}
+function stop() {
+  playing = false; token++; stopAllOscs();
+  if (timerId) { clearTimeout(timerId); timerId = null; }
+  statusEl.textContent = "Остановлено";
+}
+async function playNote(freq, durSec, voiceName, myToken) {
+  if (myToken !== token) return;
+  if (freq <= 0) { await sleep(durSec * 1000); return; }
+  const created = voices[voiceName](freq, durSec, master);
+  activeOscs.push(...created);
+  await sleep(durSec * 1000);
+  activeOscs = activeOscs.filter(o => !created.includes(o));
+}
+async function playTrack(index) {
+  stop(); ensureAudio();
+  playing = true;
+  const myToken = ++token;
+  const track = tracks[index];
+  statusEl.textContent = "Играет: " + track.name + " · тембр: " + track.voice;
+  const beatSec = 60 / track.bpm;
+  while (playing && myToken === token) {
+    for (const [freq, beats] of track.seq) {
+      if (!playing || myToken !== token) return;
+      await playNote(freq, beats * beatSec, track.voice, myToken);
+    }
+    await sleep(800);
+  }
+}
+function setTimer(minutes) {
+  if (timerId) clearTimeout(timerId);
+  timerId = null;
+  if (minutes > 0) {
+    timerId = setTimeout(() => {
+      stop();
+      statusEl.textContent = "Таймер сработал — спокойной ночи";
+    }, minutes * 60000);
+    statusEl.textContent = "Таймер: " + minutes + " мин";
+  }
+}
+
+document.getElementById("tracks").innerHTML = tracks.map((t, i) => `
+  <div class="card">
+    <div>
+      <b>${t.name}</b>
+      <small>${t.bpm} BPM · тембр: ${t.voice}</small>
+    </div>
+    <button data-i="${i}" aria-label="Играть ${t.name}">▶</button>
+  </div>
+`).join("");
+
+document.querySelectorAll("#tracks button").forEach(btn => {
+  btn.addEventListener("click", () => playTrack(Number(btn.dataset.i)));
+});
+document.getElementById("stop").addEventListener("click", stop);
+volEl.addEventListener("input", e => { if (master) master.gain.value = Number(e.target.value); });
+document.getElementById("timer").addEventListener("change", e => setTimer(Number(e.target.value)));
+</script>
+</body>
+</html>
